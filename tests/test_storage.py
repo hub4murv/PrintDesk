@@ -47,6 +47,21 @@ class FakeBlobClient:
     def exists(self):
         return self._name in self._blobs
 
+    def download_blob(self):
+        from azure.core.exceptions import ResourceNotFoundError
+
+        if self._name not in self._blobs:
+            raise ResourceNotFoundError("The specified blob does not exist.")
+        return FakeDownload(self._blobs[self._name])
+
+
+class FakeDownload:
+    def __init__(self, data):
+        self._data = data
+
+    def readall(self):
+        return self._data
+
 
 class FakeContainerClient:
     def __init__(self, url):
@@ -107,6 +122,24 @@ def test_azure_save_and_metadata(azure):
     storage.save_json(VALID_KEY, {"original_filename": "design.pdf"})
     assert service.container.blobs[VALID_KEY] == b"%PDF-1.7"
     assert b"design.pdf" in service.container.blobs[VALID_KEY + ".json"]
+
+
+def test_azure_load_json_reads_back_what_was_saved(azure):
+    storage, _ = azure
+    storage.save_json("phone-order-A1B2C3D4", {"status": "awaiting_design"})
+    assert storage.load_json("phone-order-A1B2C3D4") == {"status": "awaiting_design"}
+
+
+def test_azure_load_json_of_missing_record_is_none(azure):
+    storage, _ = azure
+    assert storage.load_json("phone-order-FFFFFFFF") is None
+
+
+def test_local_load_json(tmp_path):
+    storage = LocalDiskStorage(str(tmp_path), secret_key="test-secret")
+    assert storage.load_json("phone-order-FFFFFFFF") is None
+    storage.save_json("phone-order-A1B2C3D4", {"status": "awaiting_design"})
+    assert storage.load_json("phone-order-A1B2C3D4") == {"status": "awaiting_design"}
 
 
 def test_azure_never_overwrites_an_existing_design(azure):

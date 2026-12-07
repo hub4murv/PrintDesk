@@ -119,6 +119,10 @@ class Storage:
     def save_json(self, key: str, obj: dict) -> None:
         raise NotImplementedError
 
+    def load_json(self, key: str) -> Optional[dict]:
+        """The JSON saved with save_json(key, ...), or None if there is none."""
+        raise NotImplementedError
+
     def exists(self, key: str) -> bool:
         raise NotImplementedError
 
@@ -155,6 +159,9 @@ class LocalDiskStorage(Storage):
             return {}
         with open(path, encoding="utf-8") as f:
             return json.load(f)
+
+    def load_json(self, key: str) -> Optional[dict]:
+        return self.get_metadata(key) or None
 
     def path_for(self, key: str) -> str:
         return self._path_for(key)
@@ -215,6 +222,15 @@ class AzureBlobStorage(Storage):
             data=json.dumps(obj).encode("utf-8"),
             overwrite=True,
         )
+
+    def load_json(self, key: str) -> Optional[dict]:
+        from azure.core.exceptions import ResourceNotFoundError
+
+        try:
+            raw = self._container.get_blob_client(key + ".json").download_blob().readall()
+        except ResourceNotFoundError:
+            return None
+        return json.loads(raw)
 
     def exists(self, key: str) -> bool:
         return is_valid_storage_key(key) and self._container.get_blob_client(key).exists()

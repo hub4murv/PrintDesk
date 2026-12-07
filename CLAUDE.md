@@ -96,6 +96,22 @@ notice visible on the site.
   the demo. Before going live, consider disabling uploads in the public
   demo or adding rate limiting + automatic cleanup.
 
+## Phone orders
+- `POST /api/phone-order` — called by n8n for orders taken by the Mary voice
+  agent (Retell AI). Requires `X-Phone-Order-Key` = `PHONE_ORDER_KEY` env var
+  (compared with `hmac.compare_digest`); without the env var it returns 503.
+  Prices are recalculated with the same `_HANDLERS`. The order is saved with
+  `storage.save_json("phone-order-<ORDER_ID>", ...)` as `awaiting_design`; the
+  response carries an absolute `upload_url` signed with its own salt
+  (`phone-order-upload`), valid `UPLOAD_LINK_SECONDS` (7 days).
+- `/upload/<token>` — GET shows the order + dropzone; POST stores the design
+  (same validation as `/api/upload` via `_store_design`) and only then sends
+  the order to `FLOW_ORDER_URL` with `source: "phone"` and the phone number.
+  On flow failure the order stays `awaiting_design` so the customer can retry;
+  a second upload after success returns 409.
+- Never log upload links or phone numbers. `ProxyFix(x_proto=1)` makes links
+  https behind App Service.
+
 ## Done
 Azure App Service hosting, GitHub Actions CI/CD with OIDC, Application
 Insights (OpenTelemetry), Azure Blob Storage with managed identity, order
