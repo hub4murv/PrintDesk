@@ -505,3 +505,24 @@ label.file-label {
   color: var(--ink-soft);
   font-size: 0.82rem;
 }
+
+/* ---------- Phone order upload page (/upload/<token>) ---------- */
+.upload-page {
+  max-width: 640px;
+  padding-top: 40px;
+  padding-bottom: 72px;
+}
+.upload-page h1 { font-size: 1.7rem; }
+.upload-page-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--cyan-ink);
+  margin: 0 0 6px;
+}
+.upload-page-lead { color: var(--ink-soft); margin-top: 8px; max-width: 60ch; }
+.upload-page-lead a { color: var(--cyan-ink); }
+.upload-page .info-row { gap: 16px; }
+.upload-page .info-row strong { text-align: right; }
+.upload-page-gst { font-family: 'Inter', sans-serif; font-weight: 400; color: var(--ink-soft); font-size: 0.85rem; }

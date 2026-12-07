@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}{% if order %}Order {{ order.order_id }} — {% endif %}Upload your design — PrintDesk{% endblock %}
+
+{% block content %}
+<div class="wrap upload-page">
+  {% if not order %}
+    <h1>This link doesn&rsquo;t work</h1>
+    <p class="upload-page-lead">The upload link is invalid or has expired. Links work for 7 days after your call.
+      Call us again or <a href="{{ url_for('index') }}">order online</a>.</p>
+
+  {% elif order.status != 'awaiting_design' %}
+    <h1>We have your design</h1>
+    <p class="upload-page-lead">Thanks, {{ order.customer_name }}! The design for order
+      <strong>{{ order.order_id }}</strong> is already with our team. We&rsquo;ll be in touch.</p>
+
+  {% else %}
+    <p class="upload-page-eyebrow">Phone order</p>
+    <h1>Upload your design</h1>
+    <p class="upload-page-lead">Hi {{ order.customer_name }}, here&rsquo;s the order you placed with Mary.
+      {% if order.needs_design %}Send us your logo, photos or notes and our design team will take it from there.
+      {% else %}Add your print-ready file and we&rsquo;ll send it to production.{% endif %}</p>
+
+    <div class="info-list" id="order-summary">
+      <div class="info-row"><span>Order number</span><strong>{{ order.order_id }}</strong></div>
+      <div class="info-row"><span>Product</span><strong>{{ order.product }}</strong></div>
+      <div class="info-row"><span>Details</span><strong>{{ order.details }}</strong></div>
+      <div class="info-row"><span>Total</span><strong>${{ order.amount }} CAD <span class="upload-page-gst">plus GST</span></strong></div>
+    </div>
+
+    <form class="order-form" id="upload-form" novalidate>
+      <div class="field">
+        <span class="field-label">{% if order.needs_design %}Your logo or reference files{% else %}Your design{% endif %}</span>
+        <label class="dropzone" id="dropzone" for="file-input" tabindex="0">
+          <input type="file" id="file-input" accept="{{ upload_accept }}" class="visually-hidden">
+          <span class="dropzone-icon" id="dropzone-icon" aria-hidden="true">&uarr;</span>
+          <span class="dropzone-title" id="dropzone-title">Drag &amp; drop your file here</span>
+          <span class="dropzone-sub" id="dropzone-sub">or <u>browse files</u> &middot; PDF, JPG, PNG, AI, EPS, TIFF &middot; max 50&nbsp;MB</span>
+        </label>
+      </div>
+      <button type="submit" class="btn-primary" id="send-btn" disabled>Send to PrintDesk</button>
+      <div class="form-message" id="send-status" role="status"></div>
+    </form>
+
+    <div class="order-success" id="order-success" hidden>
+      <div class="order-success-icon" aria-hidden="true">&check;</div>
+      <h2 class="order-success-title">Thank you, {{ order.customer_name }}!</h2>
+      <p class="order-success-lead">We have your file for order</p>
+      <div class="order-number">{{ order.order_id }}</div>
+      <p class="order-success-text">Our team will review it and be in touch.</p>
+    </div>
+
+    <script>
+      const form = document.getElementById('upload-form');
+      const fileInput = document.getElementById('file-input');
+      const dropzone = document.getElementById('dropzone');
+      const dropTitle = document.getElementById('dropzone-title');
+      const dropSub = document.getElementById('dropzone-sub');
+      const sendBtn = document.getElementById('send-btn');
+      const sendStatus = document.getElementById('send-status');
+      let chosenFile = null;
+
+      function setMessage(message, kind) {
+        sendStatus.textContent = message;
+        sendStatus.className = 'form-message' + (kind ? ' ' + kind : '');
+      }
+
+      function choose(file) {
+        if (!file) return;
+        chosenFile = file;
+        dropzone.className = 'dropzone is-done';
+        dropTitle.textContent = file.name;
+        dropSub.textContent = `${Math.ceil(file.size / 1024)} KB · click or drop to replace`;
+        setMessage('');
+        sendBtn.disabled = false;
+      }
+
+      // A file dropped outside the zone shouldn't make the browser open it.
+      ['dragover', 'drop'].forEach(type => window.addEventListener(type, e => e.preventDefault()));
+      fileInput.addEventListener('change', () => choose(fileInput.files[0]));
+      dropzone.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); }
+      });
+      ['dragenter', 'dragover'].forEach(type => dropzone.addEventListener(type, e => {
+        e.preventDefault(); dropzone.classList.add('is-dragover');
+      }));
+      ['dragleave', 'drop'].forEach(type => dropzone.addEventListener(type, e => {
+        e.preventDefault(); dropzone.classList.remove('is-dragover');
+      }));
+      dropzone.addEventListener('drop', e => choose(e.dataTransfer.files[0]));
+
+      form.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!chosenFile) return;
+        sendBtn.disabled = true;
+        sendBtn.textContent = 'Sending…';
+        setMessage('');
+        const formData = new FormData();
+        formData.append('file', chosenFile);
+        try {
+          const res = await fetch(window.location.pathname, { method: 'POST', body: formData });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Upload failed — please try again.');
+          form.hidden = true;
+          document.getElementById('order-summary').hidden = true;
+          const card = document.getElementById('order-success');
+          card.hidden = false;
+          card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } catch (err) {
+          setMessage(err.message, 'error');
+          sendBtn.textContent = 'Send to PrintDesk';
+          sendBtn.disabled = false;
+        }
+      });
+    </script>
+  {% endif %}
+</div>
+{% endblock %}

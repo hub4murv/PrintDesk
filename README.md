@@ -52,6 +52,19 @@ flowchart LR
 - **Monitoring**: OpenTelemetry → Application Insights, KQL queries, and an alert rule that emails on failed requests. Log ingestion has a daily cap to protect the budget.
 - **Data retention**: a lifecycle policy deletes customer designs after 90 days.
 
+## Phone orders (Mary voice agent)
+
+Orders can also come in by phone. Mary, a Retell AI voice agent, gets live prices from `/api/price`
+and places the order through n8n:
+
+1. `POST /api/phone-order` (n8n only, `X-Phone-Order-Key` header): the price is recalculated on the
+   server, the order is saved as *awaiting design*, and n8n gets a personal upload link (valid 7 days)
+   that it texts to the customer.
+2. `/upload/<token>`: the customer sees the order and uploads the design. Only then is the order sent
+   to the Power Automate flow, so Teams, approvals and Dataverse work exactly as for web orders.
+
+Upload links are signed for this one purpose, work for one upload, and are never logged.
+
 ## Tech stack
 
 | Area | Technology |
@@ -96,6 +109,7 @@ Locally, uploads go to `uploads_private/` and ordering is disabled until `FLOW_O
 | `AZURE_STORAGE_CONTAINER` | `designs` | Private container for customer designs. |
 | `FLOW_ORDER_URL` | none | Power Automate HTTP trigger URL. Secret: treat it like a password. |
 | `APPLICATIONINSIGHTS_CONNECTION_STRING` | none | Enables Application Insights monitoring. |
+| `PHONE_ORDER_KEY` | none | Shared secret n8n sends in `X-Phone-Order-Key`. Without it, phone orders are switched off. |
 
 ## Project structure
 
